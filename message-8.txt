@@ -1,7 +1,14 @@
-local multimonsterappear = workspace.Appear
+
+--==================================================
+-- RIPPER SPAWNER - FULL MERGED VERSION
+--==================================================
+
+local multimonsterappear = workspace:FindFirstChild("Appear")
+
 if multimonsterappear then
-	return
-		else
+    warn("[RIPPER] Appear exists - spawning cancelled")
+    return
+end
 
 getgenv().OgHungerNewSpawner = nil
 
@@ -11,99 +18,113 @@ local TweenService = game:GetService("TweenService")
 local SoundService = game:GetService("SoundService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local localPlayer = Players.LocalPlayer
+
 --==================================================
 -- LOAD SPAWNER
 --==================================================
 
 local success, Spawner = pcall(function()
-	return loadstring(game:HttpGet(
-		"https://raw.githubusercontent.com/eoyoustme/Mayhem-Remake/refs/heads/main/OgHungerNewSpawner"
-		))()
+    local source = game:HttpGet(
+        "https://raw.githubusercontent.com/eoyoustme/Mayhem-Remake/refs/heads/main/OgHungerNewSpawner"
+    )
+
+    assert(type(source) == "string" and #source > 0, "Empty Spawner source")
+
+    local loader = loadstring(source)
+    assert(type(loader) == "function", "loadstring failed")
+
+    return loader()
 end)
 
-if not success or not Spawner then
-	warn("Ripper: Failed to load Spawner")
-	return
+if not success then
+    warn("[RIPPER] LOAD ERROR:", Spawner)
+    return
 end
+
+if not Spawner then
+    warn("[RIPPER] Spawner returned nil")
+    return
+end
+
+if type(Spawner.Create) ~= "function" then
+    warn("[RIPPER] Create function not found")
+    return
+end
+
+warn("[RIPPER] Spawner loaded successfully")
 
 --==================================================
 -- DESPAWN CAMERA SHAKER
 --==================================================
 
 local CameraShaker =
-	ReplicatedStorage:FindFirstChild("CameraShaker")
-	or (
-		ReplicatedStorage:FindFirstChild("Modules")
-		and ReplicatedStorage.Modules:FindFirstChild("CameraShaker")
-	)
+    ReplicatedStorage:FindFirstChild("CameraShaker")
+    or (
+        ReplicatedStorage:FindFirstChild("Modules")
+        and ReplicatedStorage.Modules:FindFirstChild("CameraShaker")
+    )
 
 local despawnCamShake
 
-if not CameraShaker then
-	warn("CameraShaker module not found!")
+if CameraShaker then
+    local shakeSuccess, result = pcall(function()
+        local CameraShakerModule = require(CameraShaker)
+
+        local camShake = CameraShakerModule.new(
+            Enum.RenderPriority.Camera.Value,
+            function(shakeCf)
+                local camera = workspace.CurrentCamera
+                if camera then
+                    camera.CFrame = camera.CFrame * shakeCf
+                end
+            end
+        )
+
+        camShake:Start()
+        return camShake
+    end)
+
+    if shakeSuccess then
+        despawnCamShake = result
+    else
+        warn("[RIPPER] CameraShaker error:", result)
+    end
 else
-	local shakeSuccess, result = pcall(function()
-		local CameraShakerModule = require(CameraShaker)
-
-		local camShake = CameraShakerModule.new(
-			Enum.RenderPriority.Camera.Value,
-			function(shakeCf)
-				local camera = workspace.CurrentCamera
-				if camera then
-					camera.CFrame = camera.CFrame * shakeCf
-				end
-			end
-		)
-
-		camShake:Start()
-		return camShake
-	end)
-
-	if shakeSuccess then
-		despawnCamShake = result
-	else
-		warn("CameraShaker error:", result)
-	end
+    warn("[RIPPER] CameraShaker module not found")
 end
 
 local function playDespawnCameraShake()
-	if not despawnCamShake then
-		return
-	end
+    if not despawnCamShake then
+        return
+    end
 
-	pcall(function()
-		despawnCamShake:ShakeOnce(
-			10,
-			10,
-			0.5,
-			5,
-			2,
-			0.5
-		)
-	end)
+    pcall(function()
+        despawnCamShake:ShakeOnce(10, 10, 0.5, 5, 2, 0.5)
+    end)
 end
 
 --==================================================
 -- CLEAN OLD EFFECTS
 --==================================================
 
-local oldEffect = Lighting:FindFirstChild("RipperRedEffect")
-if oldEffect then
-	oldEffect:Destroy()
+for _, name in ipairs({
+    "RipperRedEffect"
+}) do
+    local old = Lighting:FindFirstChild(name)
+    if old then
+        old:Destroy()
+    end
 end
 
-local oldEarthquakeSound =
-	SoundService:FindFirstChild("RipperEarthquakeSound")
-
-if oldEarthquakeSound then
-	oldEarthquakeSound:Destroy()
-end
-
-local oldTransitionSound =
-	SoundService:FindFirstChild("RipperLightTransition")
-
-if oldTransitionSound then
-	oldTransitionSound:Destroy()
+for _, name in ipairs({
+    "RipperEarthquakeSound",
+    "RipperLightTransition"
+}) do
+    local old = SoundService:FindFirstChild(name)
+    if old then
+        old:Destroy()
+    end
 end
 
 --==================================================
@@ -122,46 +143,46 @@ local activeTween
 local redActive = false
 
 local function fadeRed(show)
-	if show == redActive then
-		return
-	end
+    if show == redActive then
+        return
+    end
 
-	redActive = show
+    redActive = show
 
-	if activeTween then
-		activeTween:Cancel()
-		activeTween = nil
-	end
+    if activeTween then
+        activeTween:Cancel()
+        activeTween = nil
+    end
 
-	local settings
+    local settings
 
-	if show then
-		settings = {
-			TintColor = Color3.fromRGB(255, 85, 85),
-			Saturation = -0.1,
-			Contrast = 0.2,
-			Brightness = -0.025
-		}
-	else
-		settings = {
-			TintColor = Color3.fromRGB(255, 255, 255),
-			Saturation = 0,
-			Contrast = 0,
-			Brightness = 0
-		}
-	end
+    if show then
+        settings = {
+            TintColor = Color3.fromRGB(255, 85, 85),
+            Saturation = -0.1,
+            Contrast = 0.2,
+            Brightness = -0.025
+        }
+    else
+        settings = {
+            TintColor = Color3.fromRGB(255, 255, 255),
+            Saturation = 0,
+            Contrast = 0,
+            Brightness = 0
+        }
+    end
 
-	activeTween = TweenService:Create(
-		colorEffect,
-		TweenInfo.new(
-			show and 4 or 2.5,
-			Enum.EasingStyle.Sine,
-			Enum.EasingDirection.InOut
-		),
-		settings
-	)
+    activeTween = TweenService:Create(
+        colorEffect,
+        TweenInfo.new(
+            show and 4 or 2.5,
+            Enum.EasingStyle.Sine,
+            Enum.EasingDirection.InOut
+        ),
+        settings
+    )
 
-	activeTween:Play()
+    activeTween:Play()
 end
 
 --==================================================
@@ -183,233 +204,425 @@ transitionSound.Looped = false
 transitionSound.Parent = SoundService
 
 local function playSpawnSounds()
-	earthquakeSound:Stop()
-	earthquakeSound.TimePosition = 0
-	earthquakeSound:Play()
+    earthquakeSound:Stop()
+    earthquakeSound.TimePosition = 0
+    earthquakeSound:Play()
 
-	transitionSound:Stop()
-	transitionSound.TimePosition = 0
-	transitionSound:Play()
+    transitionSound:Stop()
+    transitionSound.TimePosition = 0
+    transitionSound:Play()
 end
 
 --==================================================
 -- CREATE RIPPER
 --==================================================
 
-local entity = Spawner:Create({
+local createSuccess, entity = pcall(function()
+    return Spawner:Create({
 
-	Entity = {
-		Name = "Ripper",
-		Asset = "https://github.com/tranthienhao872-ship-it/Hardcore-Retake/raw/refs/heads/main/model%20130420265455102%20Roblox%20Studio%20Mobi%20WorkspaceRipperWorkspace.rbxmx",
-		HeightOffset = -1
-	},
+        Entity = {
+            Name = "Ripper",
+            Asset = "https://github.com/tranthienhao872-ship-it/Hardcore-Retake/raw/refs/heads/main/model%20130420265455102%20Roblox%20Studio%20Mobi%20WorkspaceRipperWorkspace.rbxmx",
+            HeightOffset = -1
+        },
 
-	Lights = {
-		Flicker = {
-			Enabled = true,
-			Duration = 1
-		},
-		Shatter = false,
-		Repair = false
-	},
+        Lights = {
+            Flicker = {
+                Enabled = true,
+                Duration = 1
+            },
+            Shatter = false,
+            Repair = false
+        },
 
-	Earthquake = {
-		Enabled = true
-	},
+        Earthquake = {
+            Enabled = true
+        },
 
-	Spawned = {
-		ChangeColorWhenSpawn = false,
-		Rainbow = false,
-		Color = Color3.fromRGB(0, 85, 255)
-	},
+        Spawned = {
+            ChangeColorWhenSpawn = false,
+            Rainbow = false,
+            Color = Color3.fromRGB(0, 85, 255)
+        },
 
-	-- Ripper's own shake when passing nearby
-	CameraShake = {
-		Enabled = true,
-		Range = 57,
-		Values = {34, 43, 0.1, 1}
-	},
+        CameraShake = {
+            Enabled = true,
+            Range = 57,
+            Values = {34, 43, 0.1, 1}
+        },
 
-	Movement = {
-		Speed = 367,
-		SpeedFast = 470,
-		MoveFastNotEnter = false,
-		IsMoveWhenWHere = false,
-		Delay = 5.7,
-		Reversed = false,
-		EndWhenEnterLatestRoom = false,
-		EndDelay = 4,
-		ReboundMoving = false,
-		TweenSecond = 1.5,
-		ReboundMoveStyle = false,
-		ReboundStyleTimes = 5,
-		ReboundStyleSound = "rbxassetid://9114221327",
-		ReboundStyleVolume = 5,
-		ReboundStyleDelay = 2,
-		IsMoveBackWardAndMore = false,
-		FasterAndFaster = false,
-		ChasePlayerWhenSee = false,
-		SpeedWhenChase = 35,
-		GlitchMove = false,
-		GlitchMoveSoundId = "rbxassetid://0",
+        Movement = {
+            Speed = 367,
+            SpeedFast = 470,
+            MoveFastNotEnter = false,
+            IsMoveWhenWHere = false,
+            Delay = 5.7,
+            Reversed = false,
+            EndWhenEnterLatestRoom = false,
+            EndDelay = 4,
+            ReboundMoving = false,
+            TweenSecond = 1.5,
+            ReboundMoveStyle = false,
+            ReboundStyleTimes = 5,
+            ReboundStyleSound = "rbxassetid://9114221327",
+            ReboundStyleVolume = 5,
+            ReboundStyleDelay = 2,
+            IsMoveBackWardAndMore = false,
+            FasterAndFaster = false,
+            ChasePlayerWhenSee = false,
+            SpeedWhenChase = 35,
+            GlitchMove = false,
+            GlitchMoveSoundId = "rbxassetid://0",
 
-		Fakeout = {
-			Enabled = false,
-			RandomFakeout = false,
-			EndSound = "rbxassetid://0",
-			EndDelay = 2,
-			SpeedMultiplier = 1
-		}
-	},
+            Fakeout = {
+                Enabled = false,
+                RandomFakeout = false,
+                EndSound = "rbxassetid://0",
+                EndDelay = 2,
+                SpeedMultiplier = 1
+            }
+        },
 
-	Jumpscare = {
-		Enabled = true,
-		Image1 = "rbxassetid://11253398403",
-		Image2 = "rbxassetid://12293509957",
-		Sound1 = "rbxassetid://0",
-		Sound2 = "rbxassetid://109582246349306",
-		Tease = {
-			[1] = true,
-			Min = 1,
-			Max = 1
-		},
-		Flashing = {
-			[1] = true,
-			[2] = Color3.fromRGB(255, 255, 255)
-		},
-		Shake = true
-	},
+        Jumpscare = {
+            Enabled = true,
+            Image1 = "rbxassetid://11253398403",
+            Image2 = "rbxassetid://12293509957",
+            Sound1 = "rbxassetid://0",
+            Sound2 = "rbxassetid://109582246349306",
+            Tease = {
+                [1] = true,
+                Min = 1,
+                Max = 1
+            },
+            Flashing = {
+                [1] = true,
+                [2] = Color3.fromRGB(255, 255, 255)
+            },
+            Shake = true
+        },
 
-	Rebounding = {
-		Enabled = false,
-		Type = "Ambush",
-		Min = 1,
-		Max = 1,
-		Delay = 2
-	},
+        Rebounding = {
+            Enabled = false,
+            Type = "Ambush",
+            Min = 1,
+            Max = 1,
+            Delay = 2
+        },
 
-	Damage = {
-		Enabled = true,
-		KillOnMove = false,
-		Range = 40,
-		Amount = 125,
-		Cooldown = 1,
-		IgnoreHiding = false,
+        Damage = {
+            Enabled = true,
+            KillOnMove = false,
+            Range = 40,
+            Amount = 125,
+            Cooldown = 1,
+            IgnoreHiding = false,
 
-		JumpscareRipper = {
-			Enabled = true,
-			TargetPartName = "Ripe",
-			AttachmentName = "ripe",
-			ParticleName = "ParticleEmitter",
-			ParticleTexture = "rbxassetid://87325065831557",
-			SoundUrl = "https://github.com/eoyoustme/back/raw/main/Kill_with_static.mp3",
-			SlamSoundId = "rbxassetid://0",
-			EndSoundId = "rbxassetid://4988621968",
+            JumpscareRipper = {
+                Enabled = true,
+                TargetPartName = "Ripe",
+                AttachmentName = "ripe",
+                ParticleName = "ParticleEmitter",
+                ParticleTexture = "rbxassetid://87325065831557",
+                SoundUrl = "https://github.com/eoyoustme/back/raw/main/Kill_with_static.mp3",
+                SlamSoundId = "rbxassetid://0",
+                EndSoundId = "rbxassetid://4988621968",
 
-			Images = {
-				"rbxassetid://8482795900",
-				"rbxassetid://236542974",
-				"rbxassetid://184251462",
-				"rbxassetid://236777652"
-			},
+                Images = {
+                    "rbxassetid://8482795900",
+                    "rbxassetid://236542974",
+                    "rbxassetid://184251462",
+                    "rbxassetid://236777652"
+                },
 
-			FlashDuration = 1.6
-		}
-	},
+                FlashDuration = 1.6
+            }
+        },
 
-	Crucifixion = {
-		Type = "Curious",
-		Enabled = true,
-		Range = 40,
-		Resist = false,
-		Break = true
-	},
+        Crucifixion = {
+            Type = "Curious",
+            Enabled = true,
+            Range = 40,
+            Resist = false,
+            Break = true
+        },
 
-	Death = {
-		Type = "Guiding",
-		Hints = {
-			"Death",
-			"Hints",
-			"Go",
-			"Here"
-		},
-		Cause = ""
-	}
-})
+        Death = {
+            Type = "Guiding",
+            Hints = {
+                "Death",
+                "Hints",
+                "Go",
+                "Here"
+            },
+            Cause = ""
+        }
+    })
+end)
+
+if not createSuccess then
+    warn("[RIPPER] CREATE ERROR:", entity)
+    colorEffect:Destroy()
+    earthquakeSound:Destroy()
+    transitionSound:Destroy()
+    return
+end
+
+if not entity then
+    warn("[RIPPER] Entity returned nil")
+    return
+end
+
+warn("[RIPPER] Entity created successfully")
 
 --==================================================
--- CALLBACKS
+-- CALLBACK SYSTEM
 --==================================================
 
-entity:SetCallback("OnSpawned", function()
-	fadeRed(true)
-	playSpawnSounds()
+local function setCallback(name, callback)
+    local success, err = pcall(function()
+        entity:SetCallback(name, callback)
+    end)
+
+    if not success then
+        warn("[RIPPER] Callback error:", name, err)
+    end
+end
+
+--==================================================
+-- ROOM DESTRUCTION
+--==================================================
+
+local destroyedRooms = {}
+
+setCallback("OnEnterRoom", function(room, firstTime)
+
+    if not room or destroyedRooms[room] then
+        return
+    end
+
+    destroyedRooms[room] = true
+
+    task.spawn(function()
+
+        task.wait(0.05)
+
+        local assetContainer = room:FindFirstChild("Assets") or room
+
+        -- ROOM BREAK SOUND
+        local breakSound = Instance.new("Sound")
+        breakSound.SoundId = "rbxassetid://9114223171"
+        breakSound.Volume = 2.5
+        breakSound.Parent = assetContainer
+        breakSound:Play()
+
+        breakSound.Ended:Connect(function()
+            breakSound:Destroy()
+        end)
+
+        -- RANDOM BREAK SOUNDS
+        local breakSounds = {
+            "rbxassetid://9125992545",
+            "rbxassetid://4004052860",
+            "rbxassetid://7142857558",
+            "rbxassetid://7142843615",
+            "rbxassetid://7142857558",
+            "rbxassetid://2612674531",
+            "rbxassetid://2174790942"
+        }
+
+        -- BLACKLIST
+        local blacklist = {
+            "wardrobe",
+            "bed",
+            "rug",
+            "key",
+            "drawer",
+            "book",
+            "breaker",
+            "table",
+            "desk",
+            "gold",
+            "dresser"
+        }
+
+        for _, item in ipairs(assetContainer:GetChildren()) do
+
+            if item:IsA("Model")
+                and item.Name ~= "Door"
+                and item.Name ~= "HidingSpots" then
+
+                local isBlacklisted = false
+                local itemNameLower = string.lower(item.Name)
+
+                for _, word in ipairs(blacklist) do
+                    if string.find(itemNameLower, word, 1, true) then
+                        isBlacklisted = true
+                        break
+                    end
+                end
+
+                if not isBlacklisted then
+
+                    local primary = item.PrimaryPart
+                        or item:FindFirstChildWhichIsA("BasePart")
+
+                    if primary then
+
+                        -- DESTROY MODEL PARTS
+                        task.spawn(function()
+
+                            for _, v in ipairs(item:GetDescendants()) do
+
+                                if v:IsA("BasePart") then
+
+                                    local lowerName = string.lower(v.Name)
+
+                                    if not string.find(lowerName, "floor", 1, true)
+                                        and not string.find(lowerName, "hitbox", 1, true) then
+
+                                        task.wait(math.random(1, 4) / 100)
+
+                                        local randomSoundId =
+                                            breakSounds[math.random(1, #breakSounds)]
+
+                                        local s = Instance.new("Sound")
+                                        s.SoundId = randomSoundId
+                                        s.Volume = math.random(12, 24) / 10
+                                        s.PlaybackSpeed = math.random(85, 115) / 100
+                                        s.RollOffMaxDistance = 100
+                                        s.Parent = v
+                                        s:Play()
+
+                                        s.Ended:Connect(function()
+                                            s:Destroy()
+                                        end)
+
+                                        v.Anchored = false
+                                        v.CanCollide = true
+
+                                        v.CustomPhysicalProperties =
+                                            PhysicalProperties.new(
+                                                0.01,
+                                                0.01,
+                                                0.5,
+                                                1,
+                                                1
+                                            )
+
+                                        pcall(function()
+                                            if localPlayer and v:CanSetNetworkOwnership() then
+                                                v:SetNetworkOwner(localPlayer)
+                                            end
+                                        end)
+
+                                        v.CFrame = v.CFrame + Vector3.new(0, 0.05, 0)
+                                    end
+                                end
+                            end
+                        end)
+
+                        -- PRIMARY PART PHYSICS
+                        primary.Anchored = true
+                        task.wait()
+                        primary.Anchored = false
+
+                        primary.AssemblyLinearVelocity = Vector3.new(
+                            math.random(-60, 60),
+                            math.random(20, 50),
+                            math.random(-60, 60)
+                        )
+
+                        primary.AssemblyAngularVelocity = Vector3.new(
+                            math.random(-25, 25),
+                            math.random(-25, 25),
+                            math.random(-25, 25)
+                        )
+
+                    end
+                end
+            end
+        end
+    end)
 end)
 
-entity:SetCallback("OnStartMoving", function()
+--==================================================
+-- OTHER CALLBACKS
+--==================================================
+
+setCallback("OnSpawned", function()
+    fadeRed(true)
+    playSpawnSounds()
 end)
 
-entity:SetCallback("OnEnterRoom", function(room: Model, firstTime: boolean)
+setCallback("OnStartMoving", function()
 end)
 
-entity:SetCallback("OnLookAt", function(lineOfSight: boolean)
+setCallback("OnLookAt", function(lineOfSight)
 end)
 
-entity:SetCallback("OnRebounding", function(startOfRebound: boolean)
+setCallback("OnRebounding", function(startOfRebound)
 end)
 
-entity:SetCallback("PlayerGetSee", function()
+setCallback("PlayerGetSee", function()
 end)
 
-entity:SetCallback("EndWhenGO", function()
+setCallback("EndWhenGO", function()
 end)
 
--- Despawn shake
-entity:SetCallback("OnDespawning", function()
-	fadeRed(false)
-	playDespawnCameraShake()
+setCallback("OnDespawning", function()
+    fadeRed(false)
+    playDespawnCameraShake()
 end)
 
-entity:SetCallback("OnDespawned", function()
-	fadeRed(false)
+setCallback("OnDespawned", function()
+    fadeRed(false)
 end)
 
-entity:SetCallback("OnDamagePlayer", function(newHealth: number)
+setCallback("OnDamagePlayer", function(newHealth)
 end)
 
-entity:SetCallback("OnReachedNode", function(node: BasePart)
+setCallback("OnReachedNode", function(node)
 end)
 
-entity:SetCallback("OnKillPlayer", function()
+setCallback("OnKillPlayer", function()
 end)
 
-entity:SetCallback("CrucifixionOverwrite", function()
+setCallback("CrucifixionOverwrite", function()
 end)
 
-entity:SetCallback("OnFakeoutStart", function()
+setCallback("OnFakeoutStart", function()
 end)
 
-entity:SetCallback("OnFakeoutEnd", function()
+setCallback("OnFakeoutEnd", function()
 end)
 
-entity:SetCallback("OnReboundStyle", function(newEntity: any)
+setCallback("OnReboundStyle", function(newEntity)
 end)
 
-entity:SetCallback("OnNotReachedLatestRoom", function(
-	room: Model,
-	latestRoom: Model
-)
+setCallback("OnNotReachedLatestRoom", function(room, latestRoom)
 end)
 
-entity:SetCallback("OnReachedLatestRoom", function(room: Model)
+setCallback("OnReachedLatestRoom", function(room)
 end)
 
-entity:SetCallback("OnLeftLatestRoom", function(room: Model)
+setCallback("OnLeftLatestRoom", function(room)
 end)
 
 --==================================================
 -- RUN
 --==================================================
 
-entity:Run(true)
+if workspace:FindFirstChild("Appear") then
+    warn("[RIPPER] Appear appeared - spawning cancelled")
+    return
+end
+
+local runSuccess, runError = pcall(function()
+    entity:Run(true)
+end)
+
+if not runSuccess then
+    warn("[RIPPER] RUN ERROR:", runError)
+else
+    warn("[RIPPER] Run called successfully")
 end
