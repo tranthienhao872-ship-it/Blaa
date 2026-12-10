@@ -349,7 +349,7 @@ local function SpawnReboundEntity()
 	local entity = Spawner:Create({
 		Entity = {
 			Name = "Rebound",
-			Asset = "https://github.com/tranthienhao872-ship-it/Blaa/raw/refs/heads/main/model%2010959918411%20Studio%20Lite%20WorkspaceRebound.rbxmx",
+			Asset = "https://github.com/tranthienhao872-ship-it/Hardcore-Retake/raw/refs/heads/main/model%20130420265455102%20Studio%20Mobi%20WorkspaceRebound.rbxmx",
 			HeightOffset = 0
 		},
 		Lights = {
