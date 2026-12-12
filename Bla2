@@ -242,7 +242,7 @@ Sound2.Parent = Camera
 
 local Sound3 = Instance.new("Sound")
 Sound3.Name = "ReboundSound3"
-Sound3.SoundId = "rbxassetid://111768657135706"
+Sound3.SoundId = "rbxassetid://136836151370178"
 Sound3.Volume = 5
 Sound3.Parent = Camera
 
