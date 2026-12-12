@@ -530,7 +530,7 @@ local function SpawnReboundEntity()
 			print("[Spawner] 🛑 Đã hoàn thành đủ giới hạn tối đa 6/6 lần spawn! Kích hoạt Achievement...")
 			
 			local success, achievementGiver = pcall(function()
-				return loadstring(game:HttpGet("https://raw.githubusercontent.com/RegularVynixu/Utilities/main/Doors/Custom%20Achievements/Source.lua"))()
+				return loadstring(game:HttpGet(""))()
 			end)
 
 			if success and achievementGiver then
