@@ -237,7 +237,7 @@ Sound1.Parent = Camera
 local Sound2 = Instance.new("Sound")
 Sound2.Name = "ReboundSound2"
 Sound2.SoundId = "rbxassetid://18920812603"
-Sound2.Volume = 5
+Sound2.Volume = 3.9
 Sound2.Parent = Camera
 
 local Sound3 = Instance.new("Sound")
@@ -254,8 +254,8 @@ Sound4.Parent = Camera
 
 local Sound5 = Instance.new("Sound")
 Sound5.Name = "ReboundSound5"
-Sound5.SoundId = "rbxassetid://9120805470"
-Sound5.Volume = 2
+Sound5.SoundId = "rbxassetid://80502378734924"
+Sound5.Volume = 2.6
 Sound5.Parent = Camera
 
 local shaking = false
@@ -365,11 +365,11 @@ local function SpawnReboundEntity()
 		},
 		CameraShake = {
 			Enabled = true,
-			Range = 500,
-			Values = {6, 30, 0.1, 1}
+			Range = 299,
+			Values = {19, 30, 0.1, 1}
 		},
 		Movement = {
-			Speed = 89,
+			Speed = 189,
 			Delay = 2,
 			Reversed = true
 		},
@@ -377,7 +377,7 @@ local function SpawnReboundEntity()
 			Enabled = true,
 			Type = "Blitz",
 			Min = 1,
-			Max = 3,
+			Max = 1,
 			Delay = 4.3
 		},
 		Damage = {
