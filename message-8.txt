@@ -222,7 +222,7 @@ local createSuccess, entity = pcall(function()
 
         Entity = {
             Name = "Ripper",
-            Asset = "https://github.com/tranthienhao872-ship-it/Hardcore-Retake/raw/refs/heads/main/model%20130420265455102%20Roblox%20Studio%20Mobi%20WorkspaceRipperWorkspace.rbxmx",
+            Asset = "https://github.com/tranthienhao872-ship-it/Model-Hc-Retake-/raw/refs/heads/main/model%20130420265455102%20Studio%20Mobi%20WorkspaceRipper(1).rbxmx",
             HeightOffset = -1
         },
 
@@ -252,14 +252,14 @@ local createSuccess, entity = pcall(function()
         },
 
         Movement = {
-            Speed = 367,
+            Speed = 130,
             SpeedFast = 470,
             MoveFastNotEnter = false,
             IsMoveWhenWHere = false,
             Delay = 5.7,
             Reversed = false,
             EndWhenEnterLatestRoom = false,
-            EndDelay = 4,
+            EndDelay = 8,
             ReboundMoving = false,
             TweenSecond = 1.5,
             ReboundMoveStyle = false,
