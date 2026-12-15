@@ -1,0 +1,527 @@
+getgenv().OgHungerNewSpawner = nil
+
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+
+local LocalPlayer = Players.LocalPlayer
+
+--====== CONFIG ======--
+
+local BLUE_COLOR = Color3.fromRGB(110, 108, 255)
+
+local SpawnFadeTime = 3
+local DespawnFadeTime = 4
+local DespawnSoundTime = 3.5
+
+-- AUDIO RANGE
+local CeaseAudioRange = 199
+
+local DespawnStarted = false
+
+-- DAMAGE CONFIG
+local CeaseDamageAmount = 30
+
+--====== BLUE SCREEN EFFECT ======--
+
+local CeaseBlueEffect = Lighting:FindFirstChild("CeaseBlueEffect")
+
+if not CeaseBlueEffect then
+	CeaseBlueEffect = Instance.new("ColorCorrectionEffect")
+	CeaseBlueEffect.Name = "CeaseBlueEffect"
+	CeaseBlueEffect.Parent = Lighting
+end
+
+CeaseBlueEffect.TintColor = Color3.fromRGB(255, 255, 255)
+
+local function FadeCeaseScreen(color, duration)
+	local tween = TweenService:Create(
+		CeaseBlueEffect,
+		TweenInfo.new(
+			duration,
+			Enum.EasingStyle.Sine,
+			Enum.EasingDirection.InOut
+		),
+		{TintColor = color}
+	)
+
+	tween:Play()
+	return tween
+end
+
+--====== MINES DETECTION ======--
+
+local function IsMinesFloor()
+	local success, result = pcall(function()
+		local gameData = ReplicatedStorage:FindFirstChild("GameData")
+		local floor = gameData and gameData:FindFirstChild("Floor")
+
+		if floor then
+			return tostring(floor.Value):lower():find("mines") ~= nil
+		end
+
+		return false
+	end)
+
+	return success and result == true
+end
+
+--====== SPAWN SOUNDS ======--
+
+local function PlayCeaseSound(soundId, pitch)
+	local sound = Instance.new("Sound")
+
+	sound.SoundId = "rbxassetid://" .. tostring(soundId)
+	sound.Volume = 5
+	sound.PlaybackSpeed = pitch
+	sound.RollOffMode = Enum.RollOffMode.InverseTapered
+	sound.RollOffMinDistance = 10
+	sound.RollOffMaxDistance = CeaseAudioRange
+	sound.Parent = SoundService
+
+	if IsMinesFloor() then
+		local reverb = Instance.new("ReverbSoundEffect")
+
+		reverb.DecayTime = 8
+		reverb.Density = 0.85
+		reverb.Diffusion = 1
+		reverb.DryLevel = -3
+		reverb.WetLevel = 0
+
+		reverb.Parent = sound
+	end
+
+	sound:Play()
+
+	sound.Ended:Connect(function()
+		sound:Destroy()
+	end)
+
+	return sound
+end
+
+--====== MODEL AUDIO RANGE ======--
+
+local function FindCeaseModel()
+	for _, object in ipairs(workspace:GetDescendants()) do
+		if object:IsA("Model") then
+			if object.Name:lower():find("cease") then
+				return object
+			end
+		end
+	end
+
+	return nil
+end
+
+local function SetCeaseAudioRange()
+	local model = FindCeaseModel()
+
+	if not model then
+		return
+	end
+
+	local function ConfigureSound(sound)
+		if not sound:IsA("Sound") then
+			return
+		end
+
+		sound.RollOffMode = Enum.RollOffMode.InverseTapered
+		sound.RollOffMinDistance = 10
+		sound.RollOffMaxDistance = CeaseAudioRange
+	end
+
+	for _, object in ipairs(model:GetDescendants()) do
+		ConfigureSound(object)
+	end
+
+	model.DescendantAdded:Connect(function(object)
+		ConfigureSound(object)
+	end)
+end
+
+--====== CAMERA SHAKE ======--
+
+local function CeaseCameraShake()
+	pcall(function()
+		local CameraShaker =
+			ReplicatedStorage:FindFirstChild("CameraShaker")
+			or (
+				ReplicatedStorage:FindFirstChild("Modules")
+				and ReplicatedStorage.Modules:FindFirstChild("CameraShaker")
+			)
+
+		if not CameraShaker then
+			return
+		end
+
+		local camera = workspace.CurrentCamera
+
+		if not camera then
+			return
+		end
+
+		local CameraShakerModule = require(CameraShaker)
+
+		local camShake = CameraShakerModule.new(
+			Enum.RenderPriority.Camera.Value,
+			function(shakeCf)
+				local currentCamera = workspace.CurrentCamera
+
+				if currentCamera then
+					currentCamera.CFrame =
+						currentCamera.CFrame * shakeCf
+				end
+			end
+		)
+
+		camShake:Start()
+
+		camShake:ShakeOnce(3, 4, 0.5, 3, 1, 0.3)
+	end)
+end
+
+--====== SPAWN EFFECT ======--
+
+local function CeaseSpawnEffect()
+	DespawnStarted = false
+
+	FadeCeaseScreen(BLUE_COLOR, SpawnFadeTime)
+
+	PlayCeaseSound(166047422, 1)
+	PlayCeaseSound(9125632539, 0.5)
+
+	CeaseCameraShake()
+
+	task.defer(function()
+		task.wait(0.5)
+		SetCeaseAudioRange()
+	end)
+end
+
+--====== DESPAWN AUDIO EFFECT ======--
+
+local function FadeCeaseModelSounds()
+	local model = FindCeaseModel()
+
+	if not model then
+		return
+	end
+
+	for _, sound in ipairs(model:GetDescendants()) do
+		if sound:IsA("Sound") then
+
+			-- 8-BIT / DISTORTION EFFECT
+			local distortion = Instance.new("DistortionSoundEffect")
+			distortion.Level = 0.8
+			distortion.Parent = sound
+
+			local equalizer = Instance.new("EqualizerSoundEffect")
+
+			equalizer.LowGain = -5
+			equalizer.MidGain = -10
+			equalizer.HighGain = -30
+			equalizer.Parent = sound
+
+			TweenService:Create(
+				sound,
+				TweenInfo.new(
+					DespawnSoundTime,
+					Enum.EasingStyle.Sine,
+					Enum.EasingDirection.In
+				),
+				{
+					Volume = 0,
+					PlaybackSpeed = math.max(
+						0.5,
+						sound.PlaybackSpeed * 0.65
+					)
+				}
+			):Play()
+
+			TweenService:Create(
+				distortion,
+				TweenInfo.new(DespawnSoundTime),
+				{Level = 1}
+			):Play()
+
+			TweenService:Create(
+				equalizer,
+				TweenInfo.new(DespawnSoundTime),
+				{
+					HighGain = -80,
+					MidGain = -40,
+					LowGain = -25
+				}
+			):Play()
+		end
+	end
+end
+
+--====== DESPAWN EFFECT ======--
+
+local function CeaseDespawnEffect()
+	if DespawnStarted then
+		return
+	end
+
+	DespawnStarted = true
+
+	FadeCeaseScreen(
+		Color3.fromRGB(255, 255, 255),
+		DespawnFadeTime
+	)
+
+	FadeCeaseModelSounds()
+end
+
+--====== LOAD SPAWNER ======--
+
+local success, Spawner = pcall(function()
+	return loadstring(game:HttpGet(
+		"https://raw.githubusercontent.com/eoyoustme/Mayhem-Remake/refs/heads/main/OgHungerNewSpawner"
+	))()
+end)
+
+if not success or not Spawner then
+	CeaseBlueEffect:Destroy()
+	return
+end
+
+--====== CREATE ENTITY ======--
+
+local entity = Spawner:Create({
+
+	Entity = {
+		Name = "Cease moving",
+
+		Asset = "https://github.com/tranthienhao872-ship-it/Model-Hc-Retake-/raw/refs/heads/main/model%20130420265455102%20Studio%20Mobi%20WorkspaceCease(1).rbxmx",
+
+		HeightOffset = -1
+	},
+
+	Lights = {
+		Flicker = {
+			Enabled = true,
+			Duration = 3
+		},
+
+		Shatter = false,
+		Repair = false
+	},
+
+	Earthquake = {
+		Enabled = true
+	},
+
+	Spawned = {
+		ChangeColorWhenSpawn = false,
+		Rainbow = false,
+		Color = Color3.fromRGB(0, 85, 255)
+	},
+
+	CameraShake = {
+		Enabled = true,
+		Range = 100,
+		Values = {18, 20, 0.1, 1}
+	},
+
+	Movement = {
+		Speed = 78,
+		SpeedFast = 470,
+
+		MoveFastNotEnter = false,
+		IsMoveWhenWHere = false,
+
+		Delay = 6.2,
+		Reversed = false,
+
+		EndWhenEnterLatestRoom = false,
+		EndDelay = 6.2,
+
+		ReboundMoving = false,
+		TweenSecond = 1.5,
+
+		ReboundMoveStyle = false,
+		ReboundStyleTimes = 5,
+		ReboundStyleSound = "rbxassetid://9114221327",
+		ReboundStyleVolume = 5,
+		ReboundStyleDelay = 2,
+
+		IsMoveBackWardAndMore = false,
+
+		FasterAndFaster = false,
+		ChasePlayerWhenSee = false,
+		SpeedWhenChase = 35,
+
+		GlitchMove = false,
+		GlitchMoveSoundId = "rbxassetid://0",
+
+		Fakeout = {
+			Enabled = false,
+			RandomFakeout = false,
+			EndSound = "rbxassetid://0",
+			EndDelay = 2,
+			SpeedMultiplier = 1
+		}
+	},
+
+	Jumpscare = {
+		Enabled = false,
+
+		Image1 = "rbxassetid://11253398403",
+		Image2 = "rbxassetid://12293509957",
+
+		Sound1 = "rbxassetid://0",
+		Sound2 = "rbxassetid://109582246349306",
+
+		Tease = {
+			[1] = true,
+			Min = 1,
+			Max = 1
+		},
+
+		Flashing = {
+			[1] = true,
+			[2] = Color3.fromRGB(255, 255, 255)
+		},
+
+		Shake = true
+	},
+
+	Rebounding = {
+		Enabled = false,
+		Type = "Ambush",
+		Min = 1,
+		Max = 1,
+		Delay = 2
+	},
+
+	--====== DAMAGE ======--
+
+	Damage = {
+		Enabled = true,
+
+		KillOnMove = true,
+
+		Range = 40,
+		Amount = CeaseDamageAmount,
+		Cooldown = 1,
+
+		IgnoreHiding = false,
+
+		JumpscareRipper = {
+			Enabled = false,
+
+			TargetPartName = "Ripe",
+			AttachmentName = "ripe",
+			ParticleName = "ParticleEmitter",
+
+			ParticleTexture = "rbxassetid://12737595583",
+
+			SoundUrl = "https://github.com/eoyoustme/back/raw/main/Kill_with_static.mp3",
+
+			SlamSoundId = "rbxassetid://0",
+			EndSoundId = "rbxassetid://4988621968",
+
+			Images = {
+				"rbxassetid://8482795900",
+				"rbxassetid://236542974",
+				"rbxassetid://184251462",
+				"rbxassetid://236777652"
+			},
+
+			FlashDuration = 1.6
+		}
+	},
+
+	Crucifixion = {
+		Type = "Guiding",
+		Enabled = true,
+		Range = 100,
+		Resist = true,
+		Break = true
+	},
+
+	Death = {
+		Type = "Guiding",
+		Hints = {
+			"You die by Cease..",
+			"Don't move or touch him ..",
+			"However..",
+			"Good luck.."
+		},
+		Cause = "Cease"
+	}
+})
+
+--====== CALLBACKS ======--
+
+entity:SetCallback("OnSpawned", function()
+	CeaseSpawnEffect()
+end)
+
+entity:SetCallback("OnStartMoving", function()
+end)
+
+entity:SetCallback("OnEnterRoom", function(room: Model, firstTime: boolean)
+end)
+
+entity:SetCallback("OnLookAt", function(lineOfSight: boolean)
+end)
+
+entity:SetCallback("OnRebounding", function(startOfRebound: boolean)
+end)
+
+entity:SetCallback("PlayerGetSee", function()
+end)
+
+entity:SetCallback("EndWhenGO", function()
+end)
+
+entity:SetCallback("OnDespawning", function()
+	CeaseDespawnEffect()
+end)
+
+entity:SetCallback("OnDespawned", function()
+	CeaseDespawnEffect()
+end)
+
+-- TV STATIC REMOVED
+-- No static effect on damage.
+
+entity:SetCallback("OnDamagePlayer", function(newHealth: number)
+end)
+
+entity:SetCallback("OnReachedNode", function(node: BasePart)
+end)
+
+entity:SetCallback("OnKillPlayer", function()
+end)
+
+entity:SetCallback("CrucifixionOverwrite", function()
+end)
+
+entity:SetCallback("OnFakeoutStart", function()
+end)
+
+entity:SetCallback("OnFakeoutEnd", function()
+end)
+
+entity:SetCallback("OnReboundStyle", function(newEntity: any)
+end)
+
+entity:SetCallback("OnNotReachedLatestRoom", function(room: Model, latestRoom: Model)
+end)
+
+entity:SetCallback("OnReachedLatestRoom", function(room: Model)
+end)
+
+entity:SetCallback("OnLeftLatestRoom", function(room: Model)
+end)
+
+--====== RUN ENTITY ======--
+
+entity:Run(true)
